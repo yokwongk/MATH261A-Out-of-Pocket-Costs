@@ -1,0 +1,239 @@
+---
+title: "Median Out-of-pocket Costs by Payer Type and Visit Category in California"
+subtitle: "MATH 261A Paper 2"
+author: "Aroonrassamee Wongkeaitaroon"
+thanks: "Project repository available at: "
+date: today
+date-format: long
+abstract: "Out-of-pocket medical costs can create financial barriers to receiving health care, even for those with insurance. This study examines how median out-of-pocket costs vary by payer type and visit category in California. The analysis was conducted on 2023 county-level data from the California Health Payment Data Inpatient Stay and Outpatient Visit Report. Ordinary least squares regression is used to estimate differences across payer types and visit categories, including their interactions. The analysis is extended with a weighted least squares model which took visit volumes as weights to determine whether result charges when observation that represented more visits receive greater influence. The results show that payer difference vary across types of visits, and the differences between OLS and WLS suggests that the visit volume affects the estimates. Further analysis showed that the WLS model still exhibited unequal variance which suggests that visit volumes alone was not sufficient in explaining all the variation."
+format: pdf
+number-sections: true
+---
+
+
+```{r}
+#| echo: false
+#| warning: false
+#| message: false
+
+library(tidyverse)
+library(dplyr)
+
+df <- read_csv(
+  "C:/Users/aroon/OneDrive - sjsu.edu/MATH 261 A/hpd_2.csv",
+  locale = locale(encoding = "Windows-1252"),
+  show_col_types = FALSE
+) |>
+  filter(
+    reporting_year == 2023,
+    suppression_ind == "N", 
+    payer_type != "Commercial + Medicare"
+  )
+
+
+#Regular OLS 
+lm_ols = lm(median_oop_amt ~ geo_value + payer_type*visit_category_name, data = df)
+
+
+#Weighted OLS 
+lm_wls = lm(median_oop_amt ~ geo_value + payer_type + visit_category_name + 
+              visit_category_name:payer_type, data = df, 
+            weights = visit_count)
+```
+
+# Introduction {#sec-intro}
+
+Medical costs has been a rising burden faced by households in the United States. Health care accounted for 8.0% for the average household consumer spending in 2023 [1](#ref1). These expenses have effects on individuals who may need care but are deterred by the medical expenses. It was reported that 27% of adults reported going without some form in medical care in 2023 (including annual check-ups and preventative measures) because they could not afford it [2](#ref2).Therefore, understanding the factors associated with patient's out of pocket costs is important for evaluating the affordability of health care.
+
+Insurance does not necessarily protect households from high medical expenses. In 2026, 23% of working-age adults were "under-insured" because of their deductibles or out-of-pocket costs were still high relative to their income. Furthermore, among these under-insured adults, 57% of them reported avoiding seeking health care simply because they could not afford it [3](#ref3). Existing studies document the broader burden of medical expenses, but not how out of pocket costs vary by payer type and medical visits at the county-level in California. This is an important gap that needs to be address to reveal if different insurance plans and visit categories may expose patients to different payment possibilities.  
+
+Out-of-pocket costs can vary by the both the insurance coverage and the type of medical service being received, examining these differences is important in understanding household financial expenditures. This study analyzes median out-of-pocket across payer types and visit categories, while accounting for county level variations in California. This analysis first uses ordinary least squares. As an extension, the second model has the same predictors with weights visit counts. Comparing the un-weighted and the weighted results will show whether the conclusions are sensitive to difference in county visit volume. In identifying the combination of payer types and visit types that are associated with high median out of pocket costs, this analysis can reveal which patients may face financial barriers when accessing health care in California.
+
+The analysis found substantial differences in the predicted median out-of-pocket costs across payer types and visit categories. The payer type comparisons also varied by visit categories. For example, for outpatient diagnostic visits, Commercial payers had a predicted cost of \$22.90 compared with \$14.72 for Medicare under OLS; under WLS, the corresponding estimates were \$5.82 and \$10.91. The differences show that the relationship between payer type and out-of-pocket costs depends on the type of medical visit, while the changes between  OLS and WLS indicate that visit counts influences the estimated payments. 
+
+# Data {#sec-data}
+
+This county-level analysis used dataset Health Payment Data (HPD) Medical Out-of-Pocket Costs and Chronic Conditions for the 2023 reporting year[4](#ref4). 
+
+Each row represents the combination of a specific medical visit type, payer type, and geographic area. For example, one observation describes Mastectomy (Outpatient surgery) for Commercial payer types residing in Santa Clara County.Individual claims are grouped relate claims of the same type and classifies each visit into inpatient, outpatient diagnostic, outpatient surgery, and professional categories. 
+
+## Variables
+
+**Response Variable**
+
+The response variable is the median out of pocket payment, associated with a particular visit type, payer, and county. The Out-of-pocket costs is the sum of all copayment, coinsurance and deductibles associated with the medical services for that visit. It does not include insurance premiums, pharmacy costs, or external spending for the services outside the member's insurance plan. Median out of pocket mount is a group level median. The use of median is more appropriate in this scenario than the mean to demonstrate any skewness in the data.
+
+**Predictor Variables**
+
+The first predictor variable in the model is payer type. This splits the patients into three category types: Medicare, Medi-Cal, and Commercial. Medicare is the federal health insurance program that provides healthcare benefits to those aged 65 and over or to disabled beneficiaries at any age. Medi-Cal is the public health insurance program that provides free or low-cost medical services to low-income individuals; California's version of Medicaid. Note that HCAI reports that Medi-Cal out of pocket costs are usually zero. The median out of pocket costs for Medi-cal is therefore $0 throughout the categories. Commercial payers are those with insurance products for which the coverage premium is paid by a private party, such as an employer, individual, or other entity [5](#ref5). 
+
+The second predictor is the visit categories. The visit categories divide the visits to four subsets of common medical events: Inpatient, Outpatient Diagnostic, Outpatient Surgical, and Professional. Inpatient is all medical services provided during a hospitalization. Outpatient Diagnostic visit are medical services from a diagnostic procedure provided in an outpatient setting, such as an X-ray or MRI. Outpatient Surgical are visits associated with a surgical procedure performed in an outpatient setting, such as a colonoscopy. Professional visits include medical services provided by healthcare professionals during an outpatient visit, such as physical therapy or preventative visits. 
+
+For this model, an interaction between payer type and visit categories is included. This interaction tests whether differences in out-of-pocket costs between payer types depend on the type of medical visit. For example, the difference between Medicare and commercial insurance may be larger for inpatient visits than professional visits. 
+
+## Weighting variables
+
+The variable visit count records the total number of visits represents by each county, payer, visit-type observation which provides a measure of the amount of utilization for each reported median out of pocket costs.It is used as the weights in the weighted least squares extension of this analysis. The weighted model gives greater influences to medians calculated from larger number of visits and less influence to those based on relatively few visits. 
+
+While the ordinary least squares, un-weighted model gives each county level observation equal influence, the weighted model place greater emphasis on payment patterns associated with  a larger number of visits. Therefore, visit count is used as an approximate measure of precision in each observation. 
+
+## Limitations 
+
+This data includes some suppressed observations. That is, for the county, payer, visit type observation, the visit count is hidden. The observation is suppressed when visit counts is low (>30) and is done for privacy. For this analysis, these suppressed observations are therefore excluded. 
+
+The data aggregates individuals for the same county, payer type, and visit categories which exclude all individual characteristics such as income, age, health status, specific health plans from consideration. These may be limiting to the analysis as factors such as underlying medical issues, personal financial expenditures, and physical access to healthcare facilities could potentially have real and high impact on an individual's median out of pocket costs. Additionally, the reported out of pocket amount represents the financial responsibility by the payer but does not necessarily indicate if the member had paid the amount. Programs such as Medigap and more can provide supplemental coverage that significantly reduces the amount that a payer incurs. 
+
+# Methods {#sec-methods}
+
+The analysis examines whether median out-of-pocket costs differ according to payer type and visit category. It also evaluates whether the relationship between payer type and out-of-pocket cost changes across different types of medical visits. In the analysis, ordinary least squares with an interaction effect was initially used. Then, to investigate whether the results are influence by differences in visit volumes, a weighted least squares model was conducted as supplement. 
+
+The programming language R (R Core Team 2023) was used for this analysis. The command lm() was used to fit both models, and summary() was used to find the test statistics and p-values.
+
+## Ordinary least squares model
+The ordinary least squares model is 
+$$Y_i = \beta_0 + \sum^2_{i=1}\alpha_jX_{ij} + \sum^3_{k=1}\beta_k Z_{ik} +\sum^2_{j=1}\sum^3_{k=1}\gamma_{jk}(X_{ij}\times Z_{ik}) + \varepsilon_i$$ 
+
+In this model:
+
+- $Y_i$: county level median out of pocket amount for observation i.
+- $\beta_0$: expected out of pocket cost for the reference group (inpatient patient, Commercial payer)
+- $\alpha_j$: Difference in slope parameters of each payer types from the reference group. 
+- $X_ij$: categorical predictor variables for payer types, excluding the reference group (Medi-Cal, Medicare)
+- $\beta_k$:Difference in slope parameters of each visit categories from the reference group. 
+- $X_ik$: categorical predictor variables for visit categories, excluding the reference group (Outpatient Diagnostic, Outpatient Surgery, Professional).
+
+
+The analysis assumes that the relationship between payer type, visit category, and median out-of-pocket costs is correctly specified by the linear model. It also assumes that the observations from distinct counties are independent from each other and the residual variance is constant. However, observations from the same county may be correlated and may have different levels of precision as they are summarized different number of visits. Therefore, the weighted least squares method is used as an extension. 
+
+```{r}
+#| label: rfplot-ols
+#| echo: false
+#| warning: false
+#| message: false
+#| fig-cap: "Residual vs. Fitted plot"
+#| fig-height: 4
+#| fig-width: 8
+
+plot(
+  fitted(lm_ols),
+  residuals(lm_ols),
+  xlab = "Fitted Median Out-of-Pocket Amount ($)",
+  ylab = "Residuals",
+  main = "Residuals vs Fitted Values (OLS)",
+  pch = 19,
+  col = "black"
+)
+```
+
+
+## Weighted least squares extension
+
+The linear model with all the categorical variables and interaction variables is kept constant. However, the weighted model gives greater influence to county-level medians based on more visits. For example, a median-out-of-pocket costs based on 1000 more visits contributes more to the fitted model than a median based on 30 visits for the same visit category. Visit count is thus an approximate weight variance weight. Therefore the model is used to check whether the conclusions change when observations based on more visits receive greater weights. And if the conclusion changes, it suggests that the results are influenced by differences in visit volumes. If the conclusions remain similar, this provides evidence that findings are hold up reliably to the weighting approach. 
+
+Because each observation is an aggregated median based on the number of visits, a weighted least squares model is using `visit_count` as the observation weight.
+
+In the weighted least squares method, regression coefficients are estimated as follows: $$
+  \hat{\beta_{WLS}} = \operatorname*{arg\,min}_{\beta} \sum^{n}_{i=1} w_i (Y_i - \hat{Y_i})^2 $$ where $w_i$ is visit count for observation i. 
+
+## Comparison methods
+
+To compare the two models, we compare the confidence intervals and p-values, adjusted $R^2$, and some residual diagnostics. 
+
+# Results {#sec-results}
+
+After conducting the regression for each model, the median out of pocket costs for each payer type, visit categories is as follows: 
+
+
+| Payer type / Visit category | OLS estimate | WLS estimate |
+|:----------------------------|-------------:|-------------:|
+| Commercial / Inpatient | 731.07 | 649.67 |
+| Medi-Cal / Inpatient | 0.00 | 0.00 |
+| Medicare / Inpatient | 856.60 | 1555.53 |
+| Commercial / Outpatient Diagnostic | 22.90 | 5.82 |
+| Medi-Cal / Outpatient Diagnostic | 0.00 | 0.00 |
+| Medicare / Outpatient Diagnostic | 14.72 | 10.91 |
+| Commercial / Outpatient Surgery | 243.89 | 80.21 |
+| Medi-Cal / Outpatient Surgery | 0.00 | 0.00 |
+| Medicare / Outpatient Surgery | 456.35 | 194.58 |
+| Commercial / Professional | 9.48 | 14.25 |
+| Medi-Cal / Professional | 0.00 | 0.00 |
+| Medicare / Professional | 8.11 | 15.14 |
+: Predicted Out-of-Pocket cost Table (OLS vs WLS)
+
+
+
+From these results we can make some interesting observation. Firstly, all the median out-of-pocket amount for Medi-Cal payer type is \$0. Since this is a county-level median, it means that at least half of the payers in every category combination have an out-of-pocket of \$0, not necessarily that every individual with Medi-Cal had an out of pocket cost of \$0.
+
+In both models, the highest combination is the Medicare inpatient group.The OLS model predicts a median out-of-pocket cost of \$856.60, while the WLS model predicts \$1,555.53. The differences between OLS and WLS estimates suggests that visit volume affects the results, particularly for the Medicare inpatient category. 
+
+The results made clear that the association between payer type on visit categories varies across visit categories. For example, for Outpatient Diagnostic visits, the out of pocket payment for Commercial payers is predicted to be \$22.90, while Medicare payer is predicted to be \$14.72. Under the WLS model, the corresponding predictions are \$5.82 for Commercial payers and \$10.91 for Medicare payers. Thus, the estimated payer comparison changes when observation based on more visits received greater weights. This indicates that the conclusions are sensitive to the weighting method. 
+
+To compare the model fit, residual diagnostic plots are produced for each model. In both plots, the residuals are generally centered around zero, but their spread increases for large fitted values. Meaning that the constant-variance is not fully satisfied. While the WLS model accounts for differences in visit volume, the residual plot shows that weighting does not completely eliminate the unequal variance pattern. 
+
+```{r}
+#| label: rfplot-both
+#| echo: false
+#| warning: false
+#| message: false
+#| fig-cap: "Residual vs. Fitted plot for OLS and WLS models"
+#| fig-height: 4
+#| fig-width: 8
+
+library(broom)
+residuals_ols <- augment(lm_ols) |>
+  mutate(Model = "OLS")
+
+residuals_wls <- augment(lm_wls) |>
+  mutate(Model = "WLS")
+
+residual_data <- bind_rows(residuals_ols, residuals_wls)
+
+ggplot(
+  residual_data,
+  aes(x = .fitted, y = .resid)
+) +
+  geom_point(alpha = 0.15, size = 0.8) +
+  geom_hline(
+    yintercept = 0,
+    linetype = "dashed",
+    color = "red"
+  ) +
+  facet_wrap(~ Model, nrow = 1) +
+  labs(
+    x = "Fitted Median Out-of-Pocket Amount ($)",
+    y = "Residuals",
+    title = "Residuals versus Fitted Values"
+  ) +
+  theme_minimal()
+```
+
+
+# Discussion {#sec-discussion}
+This study examined whether median out-of-pocket costs differed across payer types and visit categories in California in 2023 county-level HPD data. Ordinary least squares and weighted least squares models were estimated with the weighted model giving influence to observations based on more visits. The results show substantial differences in predicted out-of-pocket costs across the payer type, visit category combinations. 
+
+A notable finding is that the Medicare inpatient group had the highest predicted median out-of-pocket costs across both models. The predicted cost was \$856.60 under OLS and \$1,555.53 under WLS. Additionally, Medi-Cal was $0 across all visit categories which reflects the fact that at least half of the visits represented in the Medi-Cal group had no recorded out of pocket costs. The results also show that payer differences vary by visit categories. Which suggests that the relationship between payer type and out-of-pocket costs depends on the type of visit. 
+
+The difference between OLS and WLS estimates suggests that visit volume influences the estimated response. However, the residual plots indicate that the weighted model did not eliminate the unequal variance pattern, exhibited by the funnel-shape characteristic of heteroskedasticity. This does not rule out visit count as unrelated to the variability in the outcome. Rather, using visit count as an estimate for the weight was not sufficient to account for all the variation. 
+
+This study has limitations. First, the data are aggregated at the county, payer type, and visit category level. This could very well lead to an omitted variable bias if the response variable is highly correlated with individual data such as age, health status, physical barriers to healthcare access, etc. Second, the reported out-of-pocket amount only shows what the payer owes but does not account for the amount that they ultimately paid. There are public programs that payers can utilize to supplement their costs, which would lower the actual out-of-pocket costs accrued by the payer. Finally, the analysis uses only one reporting year and does not establish how the relationships may change over time. Further research could add individual-level data into account and use multiple years of data.
+
+**Generative AI Statement**
+
+The use of generative AI was solely to help with the syntax in R code, generate the predicted cost table with given data and the residual diagnostic plots, and refine the reference section. AI helped summarize some results but the writing in this paper and the interpretation of those results is solely mine and was not taken verbatim from generative AI. 
+
+# References
+
+<span id="ref1">[1]</span> U.S. Bureau of Labor Statistics. (2024). *Consumer expenditures—2023*. 
+[https://www.bls.gov/news.release/archives/cesan_09252024.htm](https://www.bls.gov/news.release/archives/cesan_09252024.htm)
+
+<span id="ref2">[2]</span> Board of Governors of the Federal Reserve System. (2024). *Report on the economic well-being of U.S. households in 2023*. 
+[https://www.federalreserve.gov/publications/2024-economic-well-being-of-us-households-in-2023-executive-summary.htm](https://www.federalreserve.gov/publications/2024-economic-well-being-of-us-households-in-2023-executive-summary.htm)
+
+<span id="ref3">[3]</span> Commonwealth Fund. (2026). *The state of health insurance coverage in 2026*. 
+[https://www.commonwealthfund.org/publications/surveys/2026/oct/state-health-insurance-coverage-2026-biennial-survey](https://www.commonwealthfund.org/publications/surveys/2026/oct/state-health-insurance-coverage-2026-biennial-survey)
+
+<span id="ref4">[4]</span> California Department of Health Care Access and Information. (2023). *HPD inpatient stay and outpatient visits report: Data resource*. 
+[https://data.chhs.ca.gov/dataset/hpd-inpatient-stay-and-outpatient-visits-report/resource/38f92947-2127-42b2-9691-c6daabdddbf8](https://data.chhs.ca.gov/dataset/hpd-inpatient-stay-and-outpatient-visits-report/resource/38f92947-2127-42b2-9691-c6daabdddbf8)
+
+<span id="ref5">[5]</span> California Department of Health Care Access and Information. (n.d.). *Healthcare Payments Data (HPD): Inpatient stay and outpatient visits report*. 
+[https://hcai.ca.gov/visualizations/healthcare-payments-data-hpd-inpatient-stay-and-outpatient-visits-report/](https://hcai.ca.gov/visualizations/healthcare-payments-data-hpd-inpatient-stay-and-outpatient-visits-report/)
